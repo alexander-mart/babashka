@@ -1,0 +1,41 @@
+name: Build FOSS Babashka
+
+on:
+  workflow_dispatch: # Запуск вручную кнопкой в интерфейсе GitHub
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest # Бесплатный раннер: 4 vCPU, 16 ГБ RAM
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive # Обязательно, иначе не подтянутся встроенные библиотеки
+
+      - name: Setup GraalVM Community Edition
+        uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '21'
+          distribution: 'graalvm-community' # 100% FOSS версия
+          components: 'native-image'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Clojure CLI & Leiningen
+        uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          cli: 'latest'
+          lein: 'latest'
+
+      - name: Build Uberjar & Native Binary
+        env:
+          # Жесткий лимит памяти для native-image, чтобы раннер не упал с OOM
+          BABASHKA_XMX: "-J-Xmx10g"
+        run: |
+          script/uberjar
+          script/compile
+
+      - name: Upload Clean Binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: bb-clean-linux-amd64
+          path: bb
